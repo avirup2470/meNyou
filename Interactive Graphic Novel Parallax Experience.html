@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRIMSON SANCTUM // Interactive Graphic Novel Scroll</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Space+Mono:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        'display': ['"Cinzel"', 'serif'],
+                        'mono-comic': ['"Space Mono"', 'monospace'],
+                    },
+                    colors: {
+                        'crimson-bg': '#e60000',
+                        'crimson-deep': '#990000',
+                        'paper-ink': '#f4f1ea',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Pure 100% Viewport Edge-to-Edge Canvas */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            background-color: #e60000;
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+        }
+
+        /* Woodcut / Etching Line Pattern Overlay */
+        .etching-lines {
+            background-image: repeating-linear-gradient(
+                90deg,
+                rgba(10, 10, 10, 0.22) 0px,
+                rgba(10, 10, 10, 0.22) 1.5px,
+                transparent 1.5px,
+                transparent 5px
+            );
+        }
+
+        .etching-horizontal {
+            background-image: repeating-linear-gradient(
+                0deg,
+                rgba(10, 10, 10, 0.25) 0px,
+                rgba(10, 10, 10, 0.25) 1.5px,
+                transparent 1.5px,
+                transparent 4px
+            );
+        }
+
+        /* Full-Screen Scene Stage */
+        .scene-stage {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+            border-bottom: 3px solid #0a0a0a;
+        }
+
+        /* Multi-Layer Parallax Elements */
+        .layer-bg {
+            position: absolute;
+            top: -15%;
+            left: -5%;
+            width: 110%;
+            height: 130%;
+            object-fit: cover;
+            will-change: transform;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .layer-mid {
+            position: absolute;
+            top: -10%;
+            left: -5%;
+            width: 110%;
+            height: 120%;
+            object-fit: cover;
+            will-change: transform;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .layer-subject {
+            position: absolute;
+            bottom: -5%;
+            left: 50%;
+            width: auto;
+            max-width: 90%;
+            height: 88%;
+            object-fit: contain;
+            will-change: transform;
+            pointer-events: none;
+            z-index: 10;
+            filter: drop-shadow(8px 12px 0px #0a0a0a);
+        }
+
+        /* Graphic Novel Inset Window (Like the top-right box in your screenshots) */
+        .comic-inset-box {
+            position: absolute;
+            border: 3px solid #0a0a0a;
+            background-color: #f4f1ea;
+            box-shadow: 6px 6px 0px #0a0a0a;
+            overflow: hidden;
+            z-index: 20;
+            will-change: transform;
+        }
+
+        /* Scroll-Driven Growing Small Image Box */
+        .scroll-grow-box {
+            position: absolute;
+            border: 3px solid #0a0a0a;
+            background-color: #f4f1ea;
+            box-shadow: 8px 8px 0px #0a0a0a;
+            overflow: hidden;
+            z-index: 18;
+            will-change: transform, opacity;
+            transform-origin: center center;
+            transition: box-shadow 0.25s ease, border-color 0.25s ease;
+        }
+
+        .scroll-grow-box:hover {
+            z-index: 28;
+            box-shadow: 14px 14px 0px #0a0a0a;
+        }
+
+        /* Hover-Expanding Dialogue / Text Box */
+        .hover-grow-dialog {
+            background-color: #f4f1ea;
+            color: #0a0a0a;
+            border: 3px solid #0a0a0a;
+            box-shadow: 6px 6px 0px #0a0a0a;
+            padding: 0.85rem 1.35rem;
+            z-index: 26;
+            cursor: pointer;
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, background-color 0.25s ease, color 0.25s ease;
+            transform-origin: center center;
+        }
+
+        .hover-grow-dialog:hover,
+        .hover-grow-dialog:focus-visible {
+            transform: scale(1.14) translateY(-4px);
+            box-shadow: 12px 12px 0px #0a0a0a;
+            background-color: #0a0a0a;
+            color: #f4f1ea;
+            z-index: 35;
+        }
+
+        /* Graphic Novel Caption Strip */
+        .comic-caption {
+            background-color: #f4f1ea;
+            color: #0a0a0a;
+            border: 2.5px solid #0a0a0a;
+            box-shadow: 5px 5px 0px #0a0a0a;
+            padding: 0.75rem 1.25rem;
+            z-index: 25;
+        }
+
+        /* Interactive Hotspot Pulse */
+        @keyframes hotspotRing {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(244, 241, 234, 0.85); }
+            70% { transform: scale(1.03); box-shadow: 0 0 0 14px rgba(244, 241, 234, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(244, 241, 234, 0); }
+        }
+        .hotspot-badge {
+            animation: hotspotRing 2s infinite;
+        }
+
+        /* Subtle Edit Button on Hover/Tap */
+        .scene-edit-btn {
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        .scene-stage:hover .scene-edit-btn {
+            opacity: 1;
+        }
+        @media (hover: none) {
+            .scene-edit-btn {
+                opacity: 0.5;
+            }
+        }
+    </style>
+</head>
+<body class="bg-crimson-bg text-zinc-950 antialiased selection:bg-zinc-950 selection:text-paper-ink">
+
+    <!-- =========================================================================
+         100% FULL-SCREEN CONTINUOUS INTERACTIVE GRAPHIC NOVEL (24 SCENES)
+         ========================================================================= -->
+    <main id="novelCanvas" class="w-full">
+
+        <!-- =====================================================================
+             SCENE 01: THE CRIMSON COLONNADE (Entry Depth Zoom)
+             ===================================================================== -->
+        <section class="scene-stage bg-crimson-bg" data-scene data-scene-num="01">
+            <div class="absolute inset-0 etching-lines pointer-events-none z-0"></div>
+            
+            <!-- SVG Woodcut Colonnade Architecture (Parallax Depth) -->
+            <svg class="layer-bg w-full h-full" data-speed="0.22" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+                <rect width="1440" height="900" fill="#e60000"/>
+                <!-- Vertical Etched Pillars -->
+                <g fill="#b80000" stroke="#0a0a0a" stroke-width="4">
+                    <rect x="80" y="0" width="90" height="900"/>
+                    <rect x="290" y="60" width="75" height="780"/>
+                    <rect x="480" y="120" width="60" height="660"/>
+                    <rect x="900" y="120" width="60" height="660"/>
+                    <rect x="1075" y="60" width="75" height="780"/>
+                    <rect x="1270" y="0" width="90" height="900"/>
+                </g>
+                <!-- Perspective Floor Lines -->
+                <polygon points="0,900 540,660 900,660 1440,900" fill="#cc0000" stroke="#0a0a0a" stroke-width="4"/>
+                <line x1="720" y1="660" x2="720" y2="900" stroke="#0a0a0a" stroke-width="3"/>
+                <line x1="630" y1="660" x2="360" y2="900" stroke="#0a0a0a" stroke-width="3"/>
+                <line x1="810" y1="660" x2="1080" y2="900" stroke="#0a0a0a" stroke-width="3"/>
+                <!-- Distant Altar & 3 Elixirs -->
+                <rect x="640" y="635" width="160" height="25" fill="#0a0a0a"/>
+                <rect x="675" y="575" width="20" height="60" rx="4" fill="#38bdf8" stroke="#0a0a0a" stroke-width="3"/>
+                <rect x="710" y="575" width="20" height="60" rx="4" fill="#4ade80" stroke="#0a0a0a" stroke-width="3"/>
+                <rect x="745" y="575" width="20" height="60" rx="4" fill="#facc15" stroke="#0a0a0a" stroke-width="3"/>
+            </svg>
+
+            <!-- Top-Right Comic Inset Window -->
+            <div class="comic-inset-box top-6 right-6 w-48 sm:w-64 h-16 flex items-center justify-between px-4" data-speed="-0.15">
+                <span class="font-mono-comic text-xs font-bold tracking-widest uppercase">CHAPTER I // SCROLL</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-crimson-bg animate-ping"></span>
+            </div>
+
+            <!-- Small Growing Image Box 1 (Scroll-driven scale up) -->
+            <div class="scroll-grow-box top-24 left-8 sm:left-16 w-36 sm:w-52 h-44 sm:h-60 group" data-scroll-grow data-box-slot="BOX 01">
+                <img src="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=80" alt="Detail frame 1" class="w-full h-full object-cover grayscale contrast-125"/>
+                <button type="button" class="box-swap-btn opacity-0 group-hover:opacity-100 transition-opacity absolute bottom-1.5 right-1.5 bg-zinc-950 text-paper-ink text-[10px] font-mono-comic font-bold px-2 py-0.5 border border-paper-ink">✎ IMG</button>
+            </div>
+
+            <!-- Small Growing Image Box 2 -->
+            <div class="scroll-grow-box bottom-28 right-8 sm:right-20 w-40 sm:w-56 h-32 sm:h-44 group" data-scroll-grow data-box-slot="BOX 02">
+                <img src="https://images.unsplash.com/photo-1542051841857-5f90071e7989?auto=format&fit=crop&w=600&q=80" alt="Detail frame 2" class="w-full h-full object-cover contrast-125"/>
+                <button type="button" class="box-swap-btn opacity-0 group-hover:opacity-100 transition-opacity absolute bottom-1.5 right-1.5 bg-zinc-950 text-paper-ink text-[10px] font-mono-comic font-bold px-2 py-0.5 border border-paper-ink">✎ IMG</button>
+            </div>
+
+            <!-- Interactive Hover-Growing Dialogue Box -->
+            <div class="hover-grow-dialog absolute bottom-10 left-6 sm:left-12 max-w-md" tabindex="0">
+                <p class="font-mono-comic text-xs sm:text-sm font-bold uppercase leading-relaxed">
+                    "At the end of the crimson hall stand three vessels..." (Hover to inspect)
+                </p>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             SCENE 02: THE WALK FORWARD (Multi-Layer Parallax)
+             ===================================================================== -->
+        <section class="scene-stage bg-crimson-bg" data-scene data-scene-num="02">
+            <div class="absolute inset-0 etching-lines pointer-events-none z-0"></div>
+            <img src="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1600&q=80" alt="Crimson texture" class="layer-bg opacity-35 mix-blend-multiply" data-speed="0.18"/>
+            
+            <!-- Foreground Cloaked Figure Silhouette Stepping In -->
+            <svg class="layer-subject" data-speed="0.55" data-centered="true" viewBox="0 0 600 800">
+                <path d="M180,800 L210,320 C210,260 250,230 300,230 C350,230 390,260 390,320 L430,800 Z" fill="#d4b475" stroke="#0a0a0a" stroke-width="6"/>
+                <!-- Vertical Woodcut Stripes on Cloak -->
+                <g stroke="#0a0a0a" stroke-width="3">
+                    <line x1="240" y1="260" x2="220" y2="800"/>
+                    <line x1="270" y1="240" x2="260" y2="800"/>
+                    <line x1="300" y1="235" x2="300" y2="800"/>
+                    <line x1="330" y1="240" x2="340" y2="800"/>
+                    <line x1="360" y1="260" x2="380" y2="800"/>
+                </g>
+                <!-- Dark Hair / Hood -->
+                <path d="M245,240 C245,140 355,140 355,240 L365,330 L235,330 Z" fill="#0a0a0a"/>
+            </svg>
+
+            <!-- White Paper Ground Cutout -->
+            <div class="absolute bottom-0 left-0 w-full h-[22vh] bg-paper-ink border-t-4 border-zinc-950 etching-horizontal z-10"></div>
+
+            <!-- Small Growing Cutout Frame -->
+            <div class="scroll-grow-box top-1/3 right-6 sm:right-16 w-40 sm:w-60 h-48 sm:h-64 group" data-scroll-grow data-box-slot="BOX 03">
+                <img src="https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=600&q=80" alt="Close-up panel" class="w-full h-full object-cover grayscale contrast-150"/>
+                <button type="button" class="box-swap-btn opacity-0 group-hover:opacity-100 transition-opacity absolute bottom-1.5 right-1.5 bg-zinc-950 text-paper-ink text-[10px] font-mono-comic font-bold px-2 py-0.5 border border-paper-ink">✎ IMG</button>
+            </div>
+
+            <div class="hover-grow-dialog absolute top-10 left-6 sm:left-12 max-w-sm" tabindex="0">
+                <p class="font-mono-comic text-xs sm:text-sm font-bold uppercase">
+                    "Every guest who enters this hall must choose a vintage."
+                </p>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             SCENE 03: THE KEEPER AT THE PEDESTAL (White Paper Floor Cutout)
+             ===================================================================== -->
+        <section class="scene-stage bg-crimson-bg" data-scene data-scene-num="03">
+            <!-- Wavy Etched Paper Horizon -->
+            <div class="absolute bottom-0 left-0 w-full h-[38vh] bg-paper-ink border-t-4 border-zinc-950 etching-horizontal z-5"></div>
+
+            <!-- Left Inset Box -->
+            <div class="comic-inset-box top-12 left-6 sm:left-12 w-56 sm:w-72 p-3" data-speed="-0.2">
+                <div class="h-10 etching-horizontal border border-zinc-950 flex items-center px-3">
+                    <span class="font-mono-comic text-[11px] font-bold uppercase">THE ALCHEMIST'S TABLE</span>
+                </div>
+            </div>
+
+            <!-- Pedestal & Bottles SVG Illustration -->
+            <svg class="layer-subject" data-speed="0.35" data-centered="true" viewBox="0 0 800 700">
+                <!-- Keeper -->
+                <path d="M220,560 L250,240 L350,240 L380,560 Z" fill="#0a0a0a"/>
+                <path d="M240,250 L210,480 L270,480 L280,260 Z" fill="#e5c17b" stroke="#0a0a0a" stroke-width="4"/>
+                <path d="M360,250 L390,480 L330,480 L320,260 Z" fill="#e5c17b" stroke="#0a0a0a" stroke-width="4"/>
+                <ellipse cx="300" cy="200" rx="22" ry="30" fill="#f4f1ea" stroke="#0a0a0a" stroke-width="4"/>
+                <!-- Stone Pedestal -->
+                <rect x="360" y="420" width="180" height="24" fill="#f4f1ea" stroke="#0a0a0a" stroke-width="4"/>
+                <rect x="385" y="444" width="130" height="140" fill="#d6d3cb" stroke="#0a0a0a" stroke-width="4"/>
+                <!-- 3 Glowing Bottles -->
+                <rect x="395" y="345" width="24" height="75" rx="6" fill="#38bdf8" stroke="#0a0a0a" stroke-width="4"/>
+                <rect x="438" y="345" width="24" height="75" rx="6" fill="#4ade80" stroke="#0a0a0a" stroke-width="4"/>
+                <rect x="481" y="345" width="24" height="75" rx="6" fill="#facc15" stroke="#0a0a0a" stroke-width="4"/>
+            </svg>
+        </section>
+
+        <!-- =====================================================================
+             SCENE 04: INTERACTIVE FLAVOR SELECTION (Like Screenshot 5)
+             ===================================================================== -->
+        <section class="scene-stage bg-paper-ink" data-scene data-scene-num="04">
+            <div class="absolute inset-0 etching-lines opacity-60 pointer-events-none"></div>
+
+            <!-- Interactive 3-Bottle Showcase -->
+            <div class="relative z-20 w-full h-full flex flex-col items-center justify-center px-6">
+                <div class="grid grid-cols-3 gap-6 sm:gap-14 max-w-3xl w-full items-end pt-10">
+                    <!-- Bottle 1: Cobalt -->
+                    <button type="button" data-flavor="COBALT MIST" data-color="#38bdf8" class="flavor-btn group flex flex-col items-center focus:outline-none">
+                        <div class="w-10 h-12 bg-zinc-200 border-4 border-zinc-950 rounded-t-md"></div>
+                        <div class="w-20 sm:w-28 h-56 sm:h-72 bg-sky-400 border-4 border-zinc-950 rounded-2xl shadow-[8px_8px_0px_#0a0a0a] group-hover:-translate-y-3 transition-transform flex items-center justify-center relative overflow-hidden">
+                            <div class="w-full bg-zinc-950 text-paper-ink py-2 text-center font-display text-xs sm:text-sm tracking-widest">AZURE</div>
+                        </div>
+                    </button>
+
+                    <!-- Bottle 2: Emerald -->
+                    <button type="button" data-flavor="VERDANT ABSINTHE" data-color="#4ade80" class="flavor-btn group flex flex-col items-center focus:outline-none">
+                        <div class="w-10 h-12 bg-zinc-200 border-4 border-zinc-950 rounded-t-md"></div>
+                        <div class="w-20 sm:w-28 h-52 sm:h-68 bg-emerald-400 border-4 border-zinc-950 rounded-2xl shadow-[8px_8px_0px_#0a0a0a] group-hover:-translate-y-3 transition-transform flex items-center justify-center relative overflow-hidden">
+                            <div class="w-full bg-zinc-950 text-paper-ink py-2 text-center font-display text-xs sm:text-sm tracking-widest">VERDANT</div>
+                        </div>
+                    </button>
+
+                    <!-- Bottle 3: Solar Gold (with CHOOSE FLAVOR badge) -->
+                    <button type="button" data-flavor="SOLAR NECTAR" data-color="#facc15" class="flavor-btn group flex flex-col items-center focus:outline-none relative">
+                        <div class="w-10 h-12 bg-zinc-200 border-4 border-zinc-950 rounded-t-md"></div>
+                        <div class="w-20 sm:w-28 h-56 sm:h-72 bg-yellow-400 border-4 border-zinc-950 rounded-2xl shadow-[8px_8px_0px_#0a0a0a] group-hover:-translate-y-3 transition-transform flex items-center justify-center relative">
+                            <div class="w-full bg-zinc-950 text-paper-ink py-2 text-center font-display text-xs sm:text-sm tracking-widest">SOLAR</div>
+                            <!-- Circular Badge from Screenshot 5 -->
+                            <div class="hotspot-badge absolute -left-8 bottom-6 w-20 h-20 rounded-full bg-paper-ink border-3 border-zinc-950 flex items-center justify-center text-center p-1 shadow-md">
+                                <span class="font-mono-comic font-bold text-[10px] leading-tight uppercase">CHOOSE<br>FLAVOR</span>
+                            </div>
+                        </div>
+                    </button>
+                </div>
+
+                <!-- Etched Counter Shelf -->
+                <div class="w-full max-w-4xl h-10 bg-zinc-950 mt-2 shadow-xl"></div>
+                <p id="chosenFlavorText" class="font-mono-comic font-bold text-xs sm:text-sm uppercase tracking-widest mt-5 bg-crimson-bg text-paper-ink px-4 py-1.5 border-2 border-zinc-950">
+                    SELECTED ELIXIR: SOLAR NECTAR (TAP ANY BOTTLE TO CHANGE)
+                </p>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             SCENE 05: THE POURING RITUAL (Like Screenshot 6)
+             ===================================================================== -->
+        <section class="scene-stage bg-crimson-bg" data-scene data-scene-num="05">
+            <div class="absolute inset-0 etching-lines pointer-events-none"></div>
+
+            <!-- Illustrated Hand Pouring Into Martini Glass -->
+            <svg class="layer-subject" data-speed="0.3" data-centered="true" viewBox="0 0 900 700">
+                <!-- Tilted Bottle -->
+                <g transform="rotate(14 300 280)">
+                    <rect x="80" y="230" width="240" height="75" rx="14" id="pouringBottleFill" fill="#facc15" stroke="#0a0a0a" stroke-width="5"/>
+                    <rect x="320" y="250" width="65" height="35" fill="#f4f1ea" stroke="#0a0a0a" stroke-width="5"/>
+                    <rect x="170" y="230" width="35" height="75" fill="#0a0a0a"/>
+                </g>
+                <!-- Etched White Hand Holding Bottle -->
+                <path d="M40,180 C120,180 180,210 230,245 C255,260 250,295 220,290 C190,285 160,275 130,290 L30,285 Z" fill="#f4f1ea" stroke="#0a0a0a" stroke-width="5"/>
+                <!-- Liquid Stream -->
+                <path d="M385,305 Q435,340 445,440 L460,440 Q450,330 392,298 Z" id="pouringStreamFill" fill="#facc15" stroke="#0a0a0a" stroke-width="3"/>
+                <!-- Martini Glass -->
+                <polygon points="350,410 560,410 455,530" fill="#f4f1ea" stroke="#0a0a0a" stroke-width="5"/>
+                <polygon points="375,435 535,435 455,525" id="pouringGlassFill" fill="#facc15"/>
+                <line x1="455" y1="530" x2="455" y2="690" stroke="#f4f1ea" stroke-width="10"/>
+                <line x1="455" y1="530" x2="455" y2="690" stroke="#0a0a0a" stroke-width="4"/>
+            </svg>
+
+            <div class="comic-caption absolute bottom-10 right-6 sm:right-12 max-w-sm">
+                <p class="font-mono-comic text-xs sm:text-sm font-bold uppercase">
+                    A single drop awakens memories buried beneath the red temple.
+                </p>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             SCENE 06: THE TOAST & PICTURE-IN-PICTURE INSET (Like Screenshot 7)
+             ===================================================================== -->
+        <section class="scene-stage bg-crimson-bg" data-scene data-scene-num="06">
+            <!-- Left Vertical White Marble Pillar -->
+            <div class="absolute top-0 left-0 w-[38%] sm:w-[42%] h-full bg-paper-ink border-r-4 border-zinc-950 etching-lines z-5" data-speed="0.15"></div>
+
+            <!-- Top-Right Picture-in-Picture Reaction Panel -->
+            <div class="comic-inset-box top-8 right-6 sm:right-10 w-44 sm:w-64 h-36 sm:h-44 bg-crimson-bg flex items-end justify-center" data-speed="-0.25">
+                <svg viewBox="0 0 200 160" class="w-full h-full">
+                    <rect width="200" height="160" fill="#e60000"/>
+                    <path d="M55,160 C55,95 145,95 145,160 Z" fill="#d4b475" stroke="#0a0a0a" stroke-width="4"/>
+                    <circle cx="105" cy="70" r="26" fill="#f4f1ea" stroke="#0a0a0a" stroke-width="4"/>
+                    <path d="M75,75 C75,30 130,30 120,85 L80,95 Z" fill="#0a0a0a"/>
+                </svg>
+            </div>
+
+            <!-- Center Character Raising Glass -->
+            <svg class="layer-subject" data-speed="0.4" data-centered="true" viewBox="0 0 700 800">
+                <!-- Robe -->
+                <path d="M180,800 L220,360 L480,360 L520,800 Z" fill="#d4b475" stroke="#0a0a0a" stroke-width="6"/>
+                <!-- Face -->
+                <ellipse cx="350" cy="240" rx="48" ry="62" fill="#f4f1ea" stroke="#0a0a0a" stroke-width="5"/>
+                <!-- Long Black Hair -->
+                <path d="M285,230 C285,130 415,130 415,230 L435,390 L395,390 L390,250 L310,250 L305,390 L265,390 Z" fill="#0a0a0a"/>
+                <!-- Hand & Glass -->
+                <polygon points="325,380 375,380 350,415" fill="#facc15" stroke="#0a0a0a" stroke-width="3"/>
+                <line x1="350" y1="415" x2="350" y2="455" stroke="#0a0a0a" stroke-width="4"/>
+            </svg>
+        </section>
+
+        <!-- =====================================================================
+             SCENES 07 TO 24: EXTENDED 24-SLOT MULTI-LAYER & VIDEO PARALLAX CANVAS
+             (Every scene can be replaced with your own Background, Layer 1, Subject, or Video)
+             ===================================================================== -->
+        <div id="extendedScenesContainer" class="w-full"></div>
+
+    </main>
+
+    <!-- Discreet Bottom-Right Builder Trigger (Zero Top Menu Bars) -->
+    <button id="openBuilderBtn" title="Append New Scene" class="fixed bottom-4 right-4 z-40 w-10 h-10 rounded-full bg-zinc-950/80 hover:bg-paper-ink text-paper-ink hover:text-zinc-950 border-2 border-paper-ink flex items-center justify-center text-xl font-bold shadow-lg transition-all opacity-45 hover:opacity-100">
+        +
+    </button>
+
+    <!-- Discreet Bottom-Left Background Music Toggle ("Lost on You") -->
+    <button id="bgmToggleBtn" title="Toggle Background Music: Lost on You" class="fixed bottom-4 left-4 z-40 px-3 h-10 rounded-full bg-zinc-950/80 hover:bg-paper-ink text-paper-ink hover:text-zinc-950 border-2 border-paper-ink flex items-center gap-2 text-xs font-mono-comic font-bold shadow-lg transition-all opacity-45 hover:opacity-100">
+        <span id="bgmIcon">♪</span>
+        <span id="bgmLabel" class="hidden sm:inline">LOST ON YOU</span>
+    </button>
+
+    <!-- Hidden YouTube Fallback Player for "Lost on You" -->
+    <div id="ytFallbackHost" class="fixed -left-[9999px] -top-[9999px] w-1 h-1 overflow-hidden pointer-events-none" aria-hidden="true"></div>
+
+    <!-- Layer & Video Customizer Modal -->
+    <div id="builderModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-paper-ink text-zinc-950 border-4 border-zinc-950 w-full max-w-lg p-6 shadow-[10px_10px_0px_#e60000] max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b-2 border-zinc-950 pb-3 mb-4">
+                <h2 id="modalHeading" class="font-display text-xl sm:text-2xl font-black tracking-wider">CUSTOMIZE SCENE</h2>
+                <button id="closeBuilderBtn" class="text-zinc-950 hover:text-crimson-bg text-xl font-bold px-2">✕</button>
+            </div>
+
+            <!-- Mode Selector -->
+            <div class="grid grid-cols-2 gap-2 mb-4 bg-zinc-950 p-1">
+                <button type="button" id="modeLayersBtn" class="py-2 font-mono-comic font-bold text-xs uppercase tracking-wider bg-crimson-bg text-paper-ink transition">
+                    Multi-Layer Images
+                </button>
+                <button type="button" id="modeVideoBtn" class="py-2 font-mono-comic font-bold text-xs uppercase tracking-wider text-zinc-400 hover:text-white transition">
+                    Looping Video
+                </button>
+            </div>
+
+            <form id="sceneForm" class="space-y-4">
+                <!-- Multi-Layer Image Inputs -->
+                <div id="layersInputs" class="space-y-3">
+                    <div>
+                        <label class="block font-mono-comic text-xs font-bold uppercase mb-1">Background Layer (Image URL or File)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="bgUrlInput" placeholder="https://... or upload file" class="flex-1 bg-white border-2 border-zinc-950 px-3 py-2 text-sm outline-none">
+                            <label class="cursor-pointer bg-zinc-950 text-paper-ink px-3 py-2 text-xs font-mono-comic font-bold flex items-center">
+                                FILE <input type="file" id="bgFileInput" accept="image/*" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block font-mono-comic text-xs font-bold uppercase mb-1">Layer 1 / Midground (Optional - Pillars, Fog, Architecture)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="midUrlInput" placeholder="https://... or upload file" class="flex-1 bg-white border-2 border-zinc-950 px-3 py-2 text-sm outline-none">
+                            <label class="cursor-pointer bg-zinc-950 text-paper-ink px-3 py-2 text-xs font-mono-comic font-bold flex items-center">
+                                FILE <input type="file" id="midFileInput" accept="image/*" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block font-mono-comic text-xs font-bold uppercase mb-1">Subject / Foreground Character (Optional - PNG Cutout)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="subjUrlInput" placeholder="https://... or upload file" class="flex-1 bg-white border-2 border-zinc-950 px-3 py-2 text-sm outline-none">
+                            <label class="cursor-pointer bg-zinc-950 text-paper-ink px-3 py-2 text-xs font-mono-comic font-bold flex items-center">
+                                FILE <input type="file" id="subjFileInput" accept="image/*" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Looping Video Inputs -->
+                <div id="videoInputs" class="space-y-3 hidden">
+                    <div>
+                        <label class="block font-mono-comic text-xs font-bold uppercase mb-1">Looping Video (.mp4 / .webm URL or Local File)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="vidUrlInput" placeholder="https://...mp4 or upload video" class="flex-1 bg-white border-2 border-zinc-950 px-3 py-2 text-sm outline-none">
+                            <label class="cursor-pointer bg-zinc-950 text-paper-ink px-3 py-2 text-xs font-mono-comic font-bold flex items-center">
+                                FILE <input type="file" id="vidFileInput" accept="video/*" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Caption & Inset Title -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t-2 border-zinc-950">
+                    <div>
+                        <label class="block font-mono-comic text-xs font-bold uppercase mb-1">Narrative Caption</label>
+                        <input type="text" id="captionInput" placeholder="e.g. Beyond the red gate..." class="w-full bg-white border-2 border-zinc-950 px-3 py-2 text-sm outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-mono-comic text-xs font-bold uppercase mb-1">Corner Box Tag</label>
+                        <input type="text" id="tagInput" placeholder="e.g. ACT II // VISION" class="w-full bg-white border-2 border-zinc-950 px-3 py-2 text-sm outline-none">
+                    </div>
+                </div>
+
+                <button type="submit" id="submitSceneBtn" class="w-full py-3 bg-crimson-bg hover:bg-zinc-950 text-paper-ink font-mono-comic font-bold uppercase tracking-widest border-2 border-zinc-950 shadow-[4px_4px_0px_#0a0a0a] transition">
+                    APPLY TO SCENE
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         JAVASCRIPT: GITHUB REPO ASSET CONFIG, BGM ("LOST ON YOU") & PARALLAX ENGINE
+         ========================================================================= -->
+    <script>
+        /* =========================================================================
+           1. GITHUB REPO ASSETS CONFIG (Same Folder as index.html)
+           Simply replace the filenames below with the exact files in your repo!
+           Leave any layer as "" (empty string) if you don't want that layer.
+           ========================================================================= */
+        const GITHUB_ASSETS = {
+            // Background Music file in the same folder as index.html
+            bgmFile: "lost-on-you.mp3",
+            // Automatic YouTube fallback if local bgmFile is not found
+            bgmYoutubeFallbackId: "hn3wJ1_1Zsg",
+
+            // Small floating scroll-grow boxes across Scenes 01 & 02
+            smallBoxes: {
+                "BOX 01": "", // e.g. "box1.png"
+                "BOX 02": "", // e.g. "box2.png"
+                "BOX 03": ""  // e.g. "box3.png"
+            },
+
+            // Scenes 01 - 24 (Set bg, layer1, subject, video, or boxImg filenames here)
+            scenes: {
+                "01": { bg: "", layer1: "", subject: "", video: "", boxImg: "" }, // e.g. { bg: "bg1.png", layer1: "layer1.png", subject: "subject1.png" }
+                "02": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "03": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "04": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "05": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "06": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "07": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "08": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "09": { bg: "", layer1: "", subject: "", video: "", boxImg: "" }, // e.g. { video: "video3.mp4" }
+                "10": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "11": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "12": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "13": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "14": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "15": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "16": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "17": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "18": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "19": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "20": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "21": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "22": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "23": { bg: "", layer1: "", subject: "", video: "", boxImg: "" },
+                "24": { bg: "", layer1: "", subject: "", video: "", boxImg: "" }
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const extendedContainer = document.getElementById('extendedScenesContainer');
+
+            // =================================================================
+            // BACKGROUND MUSIC ("LOST ON YOU") + YOUTUBE FALLBACK ENGINE
+            // =================================================================
+            const bgmAudio = new Audio(GITHUB_ASSETS.bgmFile);
+            bgmAudio.loop = true;
+            bgmAudio.volume = 0.65;
+
+            const bgmToggleBtn = document.getElementById('bgmToggleBtn');
+            const bgmIcon = document.getElementById('bgmIcon');
+            let bgmStarted = false;
+            let bgmPlaying = false;
+            let useYoutubeFallback = false;
+            let ytPlayer = null;
+            let ytReady = false;
+            let pendingYtPlay = false;
+
+            function updateBgmUI() {
+                bgmIcon.textContent = bgmPlaying ? '❚❚' : '♪';
+            }
+
+            // Initialize YouTube IFrame API as fallback when local mp3 is unavailable
+            function initYoutubeFallback() {
+                if (useYoutubeFallback) return;
+                useYoutubeFallback = true;
+
+                if (!window.YT || !window.YT.Player) {
+                    const tag = document.createElement('script');
+                    tag.src = "https://www.youtube.com/iframe_api";
+                    document.head.appendChild(tag);
+                }
+
+                const createPlayer = () => {
+                    ytPlayer = new YT.Player('ytFallbackHost', {
+                        height: '1',
+                        width: '1',
+                        videoId: GITHUB_ASSETS.bgmYoutubeFallbackId,
+                        playerVars: {
+                            autoplay: 1,
+                            loop: 1,
+                            playlist: GITHUB_ASSETS.bgmYoutubeFallbackId,
+                            controls: 0,
+                            modestbranding: 1,
+                            playsinline: 1
+                        },
+                        events: {
+                            onReady: (event) => {
+                                ytReady = true;
+                                event.target.setVolume(65);
+                                if (pendingYtPlay || bgmStarted) {
+                                    event.target.playVideo();
+                                }
+                            },
+                            onStateChange: (event) => {
+                                if (event.data === YT.PlayerState.PLAYING) {
+                                    bgmStarted = true;
+                                    bgmPlaying = true;
+                                    updateBgmUI();
+                                } else if (event.data === YT.PlayerState.PAUSED) {
+                                    bgmPlaying = false;
+                                    updateBgmUI();
+                                } else if (event.data === YT.PlayerState.ENDED) {
+                                    event.target.playVideo();
+                                }
+                            }
+                        }
+                    });
+                };
+
+                if (window.YT && window.YT.Player) {
+                    createPlayer();
+                } else {
+                    window.onYouTubeIframeAPIReady = createPlayer;
+                }
+            }
+
+            // Trigger YouTube fallback automatically if local mp3 errors out
+            bgmAudio.addEventListener('error', () => {
+                initYoutubeFallback();
+            });
+
+            function playActiveAudio() {
+                if (useYoutubeFallback) {
+                    pendingYtPlay = true;
+                    if (ytReady && ytPlayer && typeof ytPlayer.playVideo === 'function') {
+                        ytPlayer.playVideo();
+                        bgmStarted = true;
+                        bgmPlaying = true;
+                        updateBgmUI();
+                    }
+                    return;
+                }
+
+                bgmAudio.play().then(() => {
+                    bgmStarted = true;
+                    bgmPlaying = true;
+                    updateBgmUI();
+                    window.removeEventListener('scroll', startBgmOnFirstGesture);
+                    window.removeEventListener('click', startBgmOnFirstGesture);
+                    window.removeEventListener('touchstart', startBgmOnFirstGesture);
+                }).catch((err) => {
+                    // If file is missing or unsupported, switch to YouTube fallback
+                    if (bgmAudio.error || err.name === 'NotSupportedError') {
+                        initYoutubeFallback();
+                        pendingYtPlay = true;
+                    }
+                });
+            }
+
+            function startBgmOnFirstGesture() {
+                if (bgmStarted && bgmPlaying) return;
+                playActiveAudio();
+            }
+
+            // Attempt immediate start and bind first scroll/tap/click gesture
+            startBgmOnFirstGesture();
+            window.addEventListener('scroll', startBgmOnFirstGesture, { passive: true });
+            window.addEventListener('click', startBgmOnFirstGesture);
+            window.addEventListener('touchstart', startBgmOnFirstGesture, { passive: true });
+
+            bgmToggleBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (useYoutubeFallback) {
+                    if (!ytReady || !ytPlayer) {
+                        pendingYtPlay = true;
+                        return;
+                    }
+                    if (bgmPlaying) {
+                        ytPlayer.pauseVideo();
+                        bgmPlaying = false;
+                    } else {
+                        ytPlayer.playVideo();
+                        bgmStarted = true;
+                        bgmPlaying = true;
+                    }
+                    updateBgmUI();
+                    return;
+                }
+
+                if (bgmAudio.paused) {
+                    playActiveAudio();
+                } else {
+                    bgmAudio.pause();
+                    bgmPlaying = false;
+                    updateBgmUI();
+                }
+            });
+
+            // Preset 18 additional scenes (Scenes 07 - 24) to provide 24 total slots ready for customization
+            const extraScenesData = [
+                { num: '07', theme: 'crimson', img: 'https://images.unsplash.com/photo-1542051841857-5f90071e7989?auto=format&fit=crop&w=1600&q=80', tag: 'SCENE 07 // ECHOES', caption: 'The corridor stretches endlessly into crimson static.' },
+                { num: '08', theme: 'paper',   img: 'https://images.unsplash.com/photo-1514539079130-25950c84af65?auto=format&fit=crop&w=1600&q=80', tag: 'SCENE 08 // ARCHIVE', caption: 'Ancient ink etchings line the walls of the inner sanctum.' },
+                { num: '09', theme: 'video',   vid: 'https://assets.mixkit.co/videos/preview/mixkit-rain-falling-on-the-street-at-night-34538-large.mp4', tag: 'SCENE 09 // LOOPING FEED', caption: 'Outside the stained glass, midnight rain hammers the stone.' },
+                { num: '10', theme: 'crimson', img: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1600&q=80', tag: 'SCENE 10 // DESCENT', caption: 'Step by step, the floor shifts beneath your feet.' },
+                { num: '11', theme: 'paper',   img: 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=1600&q=80', tag: 'SCENE 11 // HORIZON', caption: 'A glimpse of the metropolis through a narrow comic frame.' },
+                { num: '12', theme: 'crimson', img: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1600&q=80', tag: 'SCENE 12 // EMBERS', caption: 'Sparks drift upward like inverted snow.' },
+                { num: '13', theme: 'paper',   img: 'https://images.unsplash.com/photo-1535223289827-42f1e9919769?auto=format&fit=crop&w=1600&q=80', tag: 'SCENE 13 // ORACLE', caption: 'The second figure emerges from the halftone shadows.' },
+                { num: '14', theme: 'crimson', img: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=1600&q=80', tag: 'SCENE 14 // CIPHER', caption: 'Every line of woodcut hides a coordinate.' },
+                { num: '15', theme: 'video',   vid: 'https://assets.mixkit.co/videos/preview/mixkit-sparks-flying-from-welding-metal-41748-large.mp4', tag: 'SCENE 15 // FORGE', caption: 'Molten light cuts through the monochrome silence.' },
+                { num: '16', theme: 'paper',   img: 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1600&q=80', tag: 'SCENE 16 // TRANSIT', caption: 'Velocity blurs the boundary between panel and reality.' },
+                { num: '17', theme: 'crimson', img: 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=1600&q=80', tag: 'SCENE 17 // TUNNEL', caption: 'Light pillars flash past at blinding speed.' },
+                { num: '18', theme: 'paper',   img: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1600&q=80', tag: 'SCENE 18 // SHRINE', caption: 'Where the first vow was carved into wood.' },
+                { num: '19', theme: 'crimson', img: 'https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=1600&q=80', tag: 'SCENE 19 // TEMPEST', caption: 'Thunder rolls across the crimson sky.' },
+                { num: '20', theme: 'video',   vid: 'https://assets.mixkit.co/videos/preview/mixkit-stars-in-space-1610-large.mp4', tag: 'SCENE 20 // VOID GATE', caption: 'Beyond the final colonnade lies open space.' },
+                { num: '21', theme: 'paper',   img: 'https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?auto=format&fit=crop&w=1600&q=80', tag: 'SCENE 21 // MONOLITH', caption: 'Towers of ink and paper pierce the clouds.' },
+                { num: '22', theme: 'crimson', img: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1600&q=80', tag: 'SCENE 22 // SIGNAL', caption: 'Transmission locked. Scroll to complete the ritual.' },
+                { num: '23', theme: 'paper',   img: 'https://images.unsplash.com/photo-1528360983277-13d401cdc186?auto=format&fit=crop&w=1600&q=80', tag: 'SCENE 23 // LANTERNS', caption: 'A thousand paper lanterns drift toward the dawn.' },
+                { num: '24', theme: 'crimson', img: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1600&q=80', tag: 'SCENE 24 // FINALE', caption: 'END OF CHAPTER I // REPLACE ANY SCENE WITH YOUR ART.' }
+            ];
+
+            extraScenesData.forEach(item => {
+                const section = document.createElement('section');
+                const isCrimson = item.theme === 'crimson';
+                section.className = `scene-stage ${isCrimson ? 'bg-crimson-bg' : 'bg-paper-ink'}`;
+                section.setAttribute('data-scene', '');
+                section.setAttribute('data-scene-num', item.num);
+
+                let innerMedia = '';
+                if (item.theme === 'video') {
+                    innerMedia = `
+                        <video class="layer-bg" data-speed="0.28" autoplay loop muted playsinline>
+                            <source src="${item.vid}" type="video/mp4">
+                        </video>
+                        <div class="absolute inset-0 etching-lines opacity-35 pointer-events-none z-10"></div>
+                    `;
+                } else {
+                    innerMedia = `
+                        <img src="${item.img}" alt="${item.tag}" class="layer-bg ${isCrimson ? 'mix-blend-multiply opacity-75 contrast-125' : 'grayscale contrast-125 opacity-85'}" data-speed="0.28" onerror="this.src='https://placehold.co/1600x1000/e60000/f4f1ea?text=SCENE+${item.num}'"/>
+                        <div class="absolute inset-0 etching-lines opacity-35 pointer-events-none z-10"></div>
+                    `;
+                }
+
+                section.innerHTML = `
+                    ${innerMedia}
+                    <!-- Small Growing Image Box (Scales forward on scroll, click ✎ IMG to replace) -->
+                    <div class="scroll-grow-box ${parseInt(item.num) % 2 === 0 ? 'top-20 left-8 sm:left-16' : 'bottom-28 right-8 sm:right-16'} w-36 sm:w-56 h-44 sm:h-60 group" data-scroll-grow data-box-slot="SCENE ${item.num} BOX">
+                        <img src="${item.img || 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=80'}" alt="Inset frame ${item.num}" class="w-full h-full object-cover contrast-125"/>
+                        <button type="button" class="box-swap-btn opacity-0 group-hover:opacity-100 transition-opacity absolute bottom-1.5 right-1.5 bg-zinc-950 text-paper-ink text-[10px] font-mono-comic font-bold px-2 py-0.5 border border-paper-ink">✎ IMG</button>
+                    </div>
+                    <div class="comic-inset-box top-6 right-6 px-4 py-2" data-speed="-0.18">
+                        <span class="font-mono-comic text-xs font-bold uppercase tracking-widest">${item.tag}</span>
+                    </div>
+                    <div class="hover-grow-dialog absolute bottom-10 left-6 sm:left-12 max-w-md" tabindex="0">
+                        <p class="font-mono-comic text-xs sm:text-sm font-bold uppercase">${item.caption}</p>
+                    </div>
+                `;
+                extendedContainer.appendChild(section);
+            });
+
+            // =================================================================
+            // APPLY GITHUB_ASSETS OVERRIDES TO SCENES & SMALL BOXES
+            // =================================================================
+            Object.entries(GITHUB_ASSETS.smallBoxes).forEach(([slotName, fileName]) => {
+                if (!fileName) return;
+                const box = document.querySelector(`[data-box-slot="${slotName}"] img`);
+                if (box) box.src = fileName;
+            });
+
+            Object.entries(GITHUB_ASSETS.scenes).forEach(([sceneNum, cfg]) => {
+                if (!cfg) return;
+                const scene = document.querySelector(`[data-scene-num="${sceneNum}"]`);
+                if (!scene) return;
+
+                if (cfg.boxImg) {
+                    const boxImg = scene.querySelector('.scroll-grow-box img');
+                    if (boxImg) boxImg.src = cfg.boxImg;
+                }
+
+                const hasCustomMedia = cfg.bg || cfg.layer1 || cfg.subject || cfg.video;
+                if (!hasCustomMedia) return;
+
+                // Preserve existing tag, caption, and small growing box while replacing background/layers
+                const existingTag = scene.querySelector('.comic-inset-box')?.outerHTML || '';
+                const existingDialog = scene.querySelector('.hover-grow-dialog')?.outerHTML || '';
+                const existingBox = scene.querySelector('.scroll-grow-box')?.outerHTML || '';
+
+                let newHtml = `<div class="absolute inset-0 etching-lines opacity-25 pointer-events-none z-10"></div>`;
+
+                if (cfg.video) {
+                    newHtml += `<video class="layer-bg" data-speed="0.28" autoplay loop muted playsinline><source src="${cfg.video}" type="video/mp4"></video>`;
+                } else {
+                    if (cfg.bg) {
+                        newHtml += `<img src="${cfg.bg}" class="layer-bg" data-speed="0.18" alt="Scene ${sceneNum} background"/>`;
+                    }
+                    if (cfg.layer1) {
+                        newHtml += `<img src="${cfg.layer1}" class="layer-mid" data-speed="0.4" alt="Scene ${sceneNum} layer 1"/>`;
+                    }
+                    if (cfg.subject) {
+                        newHtml += `<img src="${cfg.subject}" class="layer-subject" data-speed="0.65" data-centered="true" alt="Scene ${sceneNum} subject"/>`;
+                    }
+                }
+
+                scene.innerHTML = newHtml + existingBox + existingTag + existingDialog;
+            });
+
+            // =================================================================
+            // INTERACTIVE BOTTLE SELECTION (SCENE 04 & 05 SYNC)
+            // =================================================================
+            const flavorBtns = document.querySelectorAll('.flavor-btn');
+            const chosenFlavorText = document.getElementById('chosenFlavorText');
+            const pouringBottleFill = document.getElementById('pouringBottleFill');
+            const pouringStreamFill = document.getElementById('pouringStreamFill');
+            const pouringGlassFill = document.getElementById('pouringGlassFill');
+
+            flavorBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const flavor = btn.getAttribute('data-flavor');
+                    const color = btn.getAttribute('data-color');
+                    chosenFlavorText.textContent = `SELECTED ELIXIR: ${flavor}`;
+                    if (pouringBottleFill) pouringBottleFill.setAttribute('fill', color);
+                    if (pouringStreamFill) pouringStreamFill.setAttribute('fill', color);
+                    if (pouringGlassFill) pouringGlassFill.setAttribute('fill', color);
+                });
+            });
+
+            // =================================================================
+            // CONTINUOUS SCROLL MULTI-LAYER PARALLAX ENGINE
+            // =================================================================
+            let ticking = false;
+
+            function updateParallax() {
+                const scenes = document.querySelectorAll('[data-scene]');
+                const vh = window.innerHeight;
+
+                scenes.forEach(scene => {
+                    const rect = scene.getBoundingClientRect();
+                    if (rect.bottom >= -150 && rect.top <= vh + 150) {
+                        const centerOffset = (rect.top + rect.height / 2) - (vh / 2);
+                        const parallaxItems = scene.querySelectorAll('[data-speed]');
+
+                        parallaxItems.forEach(el => {
+                            const speed = parseFloat(el.getAttribute('data-speed')) || 0.25;
+                            const y = centerOffset * speed * -0.45;
+                            const isCentered = el.getAttribute('data-centered') === 'true';
+
+                            if (isCentered) {
+                                el.style.transform = `translate3d(-50%, ${y.toFixed(2)}px, 0)`;
+                            } else if (el.classList.contains('layer-bg') || el.classList.contains('layer-mid')) {
+                                el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(1.08)`;
+                            } else {
+                                el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+                            }
+                        });
+
+                        // Small Image Boxes that grow forward as they enter the center of the viewport
+                        const growBoxes = scene.querySelectorAll('[data-scroll-grow]');
+                        growBoxes.forEach((box, idx) => {
+                            const normalizedDist = Math.min(1, Math.abs(centerOffset) / (vh * 0.75));
+                            const proximity = 1 - normalizedDist; // 1 when centered, 0 when far
+                            const scale = 0.68 + (proximity * 0.47); // Grows from 0.68x up to 1.15x
+                            const yShift = centerOffset * (idx % 2 === 0 ? -0.18 : -0.26);
+                            box.style.transform = `translate3d(0, ${yShift.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+                            box.style.opacity = (0.45 + proximity * 0.55).toFixed(2);
+                        });
+                    }
+                });
+
+                ticking = false;
+            }
+
+            window.addEventListener('scroll', () => {
+                if (!ticking) {
+                    window.requestAnimationFrame(updateParallax);
+                    ticking = true;
+                }
+            }, { passive: true });
+            window.addEventListener('resize', updateParallax);
+            updateParallax();
+
+            // =================================================================
+            // CUSTOM LAYER & LOOPING VIDEO EDITOR FOR ALL 24 SCENES
+            // =================================================================
+            const modal = document.getElementById('builderModal');
+            const modalHeading = document.getElementById('modalHeading');
+            const submitSceneBtn = document.getElementById('submitSceneBtn');
+            const openBtn = document.getElementById('openBuilderBtn');
+            const closeBtn = document.getElementById('closeBuilderBtn');
+            const modeLayersBtn = document.getElementById('modeLayersBtn');
+            const modeVideoBtn = document.getElementById('modeVideoBtn');
+            const layersInputs = document.getElementById('layersInputs');
+            const videoInputs = document.getElementById('videoInputs');
+            const form = document.getElementById('sceneForm');
+
+            let editingScene = null;
+            let currentMode = 'layers';
+
+            function attachEditButton(scene, num) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'scene-edit-btn absolute top-3 left-3 z-30 bg-zinc-950 text-paper-ink hover:bg-crimson-bg text-[11px] font-mono-comic font-bold px-2.5 py-1 border border-paper-ink shadow';
+                btn.textContent = `✎ SCENE ${num}`;
+                btn.addEventListener('click', () => {
+                    editingScene = scene;
+                    modalHeading.textContent = `EDIT SCENE ${num}`;
+                    submitSceneBtn.textContent = `UPDATE SCENE ${num}`;
+                    form.reset();
+                    modal.classList.remove('hidden');
+                });
+                scene.appendChild(btn);
+            }
+
+            document.querySelectorAll('[data-scene]').forEach((scene, idx) => {
+                const num = scene.getAttribute('data-scene-num') || String(idx + 1).padStart(2, '0');
+                attachEditButton(scene, num);
+            });
+
+            // Quick Image Replacement for Small Growing Comic Boxes
+            const hiddenBoxFilePicker = document.createElement('input');
+            hiddenBoxFilePicker.type = 'file';
+            hiddenBoxFilePicker.accept = 'image/*';
+            hiddenBoxFilePicker.className = 'hidden';
+            document.body.appendChild(hiddenBoxFilePicker);
+            let activeBoxImg = null;
+
+            document.addEventListener('click', (e) => {
+                const swapBtn = e.target.closest('.box-swap-btn');
+                if (swapBtn) {
+                    e.stopPropagation();
+                    const box = swapBtn.closest('.scroll-grow-box');
+                    activeBoxImg = box ? box.querySelector('img') : null;
+                    if (activeBoxImg) {
+                        hiddenBoxFilePicker.value = '';
+                        hiddenBoxFilePicker.click();
+                    }
+                }
+            });
+
+            hiddenBoxFilePicker.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file && activeBoxImg) {
+                    activeBoxImg.src = URL.createObjectURL(file);
+                }
+            });
+
+            openBtn.addEventListener('click', () => {
+                editingScene = null;
+                modalHeading.textContent = 'APPEND NEW SCENE';
+                submitSceneBtn.textContent = 'ADD TO SCROLL';
+                form.reset();
+                modal.classList.remove('hidden');
+            });
+
+            closeBtn.addEventListener('click', () => modal.classList.add('hidden'));
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) modal.classList.add('hidden');
+            });
+
+            modeLayersBtn.addEventListener('click', () => {
+                currentMode = 'layers';
+                layersInputs.classList.remove('hidden');
+                videoInputs.classList.add('hidden');
+                modeLayersBtn.className = 'py-2 font-mono-comic font-bold text-xs uppercase tracking-wider bg-crimson-bg text-paper-ink transition';
+                modeVideoBtn.className = 'py-2 font-mono-comic font-bold text-xs uppercase tracking-wider text-zinc-400 hover:text-white transition';
+            });
+
+            modeVideoBtn.addEventListener('click', () => {
+                currentMode = 'video';
+                videoInputs.classList.remove('hidden');
+                layersInputs.classList.add('hidden');
+                modeVideoBtn.className = 'py-2 font-mono-comic font-bold text-xs uppercase tracking-wider bg-crimson-bg text-paper-ink transition';
+                modeLayersBtn.className = 'py-2 font-mono-comic font-bold text-xs uppercase tracking-wider text-zinc-400 hover:text-white transition';
+            });
+
+            function bindFileInput(fileId, textId) {
+                document.getElementById(fileId).addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (file) document.getElementById(textId).value = URL.createObjectURL(file);
+                });
+            }
+
+            bindFileInput('bgFileInput', 'bgUrlInput');
+            bindFileInput('midFileInput', 'midUrlInput');
+            bindFileInput('subjFileInput', 'subjUrlInput');
+            bindFileInput('vidFileInput', 'vidUrlInput');
+
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const caption = document.getElementById('captionInput').value.trim();
+                const tag = document.getElementById('tagInput').value.trim();
+
+                let html = `<div class="absolute inset-0 etching-lines opacity-25 pointer-events-none z-10"></div>`;
+
+                if (currentMode === 'layers') {
+                    const bgUrl = document.getElementById('bgUrlInput').value.trim() || 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1600&q=80';
+                    const midUrl = document.getElementById('midUrlInput').value.trim();
+                    const subjUrl = document.getElementById('subjUrlInput').value.trim();
+
+                    html += `<img src="${bgUrl}" class="layer-bg" data-speed="0.18" alt="Background layer"/>`;
+                    if (midUrl) {
+                        html += `<img src="${midUrl}" class="layer-mid" data-speed="0.4" alt="Layer 1 midground"/>`;
+                    }
+                    if (subjUrl) {
+                        html += `<img src="${subjUrl}" class="layer-subject" data-speed="0.65" data-centered="true" alt="Subject layer"/>`;
+                    }
+                } else {
+                    const vidUrl = document.getElementById('vidUrlInput').value.trim() || 'https://assets.mixkit.co/videos/preview/mixkit-rain-falling-on-the-street-at-night-34538-large.mp4';
+                    html += `<video class="layer-bg" data-speed="0.28" autoplay loop muted playsinline><source src="${vidUrl}" type="video/mp4"></video>`;
+                }
+
+                if (tag) {
+                    html += `
+                        <div class="comic-inset-box top-6 right-6 px-4 py-2" data-speed="-0.18">
+                            <span class="font-mono-comic text-xs font-bold uppercase tracking-widest">${tag}</span>
+                        </div>
+                    `;
+                }
+
+                if (caption) {
+                    html += `
+                        <div class="hover-grow-dialog absolute bottom-10 left-6 sm:left-12 max-w-md" tabindex="0">
+                            <p class="font-mono-comic text-xs sm:text-sm font-bold uppercase">${caption}</p>
+                        </div>
+                    `;
+                }
+
+                if (editingScene) {
+                    const num = editingScene.getAttribute('data-scene-num') || 'CUSTOM';
+                    editingScene.innerHTML = html;
+                    attachEditButton(editingScene, num);
+                } else {
+                    const nextNum = String(document.querySelectorAll('[data-scene]').length + 1).padStart(2, '0');
+                    const section = document.createElement('section');
+                    section.className = 'scene-stage bg-crimson-bg';
+                    section.setAttribute('data-scene', '');
+                    section.setAttribute('data-scene-num', nextNum);
+                    section.innerHTML = html;
+                    attachEditButton(section, nextNum);
+                    extendedContainer.appendChild(section);
+                    section.scrollIntoView({ behavior: 'smooth' });
+                }
+
+                modal.classList.add('hidden');
+                form.reset();
+                updateParallax();
+            });
+        });
+    </script>
+</body>
+</html>
